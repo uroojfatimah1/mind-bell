@@ -121,6 +121,11 @@ export default function NoteDetail({ route, navigation }) {
 
     return (
         <ScrollView style={styles.container}>
+            <View style={styles.topRow}>
+                <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} activeOpacity={0.7}>
+                    <Text style={styles.backText}>‹</Text>
+                </TouchableOpacity>
+            </View>
             <TextInput
                 placeholder="Title"
                 value={title}
@@ -139,32 +144,8 @@ export default function NoteDetail({ route, navigation }) {
                 placeholderTextColor={theme === "dark" ? "#7d7777" : "#999"}
             />
 
-            <View style={styles.row}>
-                <TouchableOpacity
-                    style={styles.button}
-                    onPress={async () => {
-                        const uri = await pickImageFromGallery();
-                        if (uri) setImageUri(uri);
-                    }}
-                >
-                    <Text style={styles.buttonText}>📁 Gallery</Text>
-                </TouchableOpacity>
+            {imageUri && <Image source={{ uri: imageUri }} style={styles.image} />}
 
-                <TouchableOpacity
-                    style={styles.button}
-                    onPress={async () => {
-                        const granted = await requestCameraPermission();
-                        if (granted) {
-                            const uri = await takePhoto();
-                            if (uri) setImageUri(uri);
-                        }
-                    }}
-                >
-                    <Text style={styles.buttonText}>📸 Camera</Text>
-                </TouchableOpacity>
-            </View>
-
-            {/* Reminder setup */}
             <View style={styles.row}>
                 <TouchableOpacity
                     style={[styles.actionButton, styles.button]}
@@ -209,8 +190,6 @@ export default function NoteDetail({ route, navigation }) {
                 />
             )}
 
-            {imageUri && <Image source={{ uri: imageUri }} style={styles.image} />}
-
             <TouchableOpacity
                 style={[styles.pinButton, pinned && styles.pinActive]}
                 onPress={() => setPinned(!pinned)}
@@ -219,6 +198,31 @@ export default function NoteDetail({ route, navigation }) {
                     {pinned ? "📌 Unpin Note" : "📌 Pin Note"}
                 </Text>
             </TouchableOpacity>
+
+            <View style={styles.row}>
+                <TouchableOpacity
+                    style={styles.button}
+                    onPress={async () => {
+                        const uri = await pickImageFromGallery();
+                        if (uri) setImageUri(uri);
+                    }}
+                >
+                    <Text style={styles.buttonText}>📁 Gallery</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.button}
+                    onPress={async () => {
+                        const granted = await requestCameraPermission();
+                        if (granted) {
+                            const uri = await takePhoto();
+                            if (uri) setImageUri(uri);
+                        }
+                    }}
+                >
+                    <Text style={styles.buttonText}>📸 Camera</Text>
+                </TouchableOpacity>
+            </View>
 
             <View style={styles.actionRow}>
                 {noteId && (
@@ -245,8 +249,36 @@ function getStyles(theme) {
     container: {
         flex: 1,
         padding: 16,
-        paddingTop: 45,
+        paddingTop: 25,
         backgroundColor:  theme === "dark" ? "#121212" : "#F9FAFB",
+    },
+    topRow: {
+        width: "100%",
+        flexDirection: "row",
+        alignItems: "center",
+        marginBottom: 16,
+        paddingHorizontal: 16,
+        backgroundColor: "transparent",
+    },
+    backButton: {
+        marginTop: 15,
+    },
+    backText: {
+        fontSize: 32,
+        fontWeight: "900",
+        color: theme === "dark" ? "#fff" : "#222",
+    },
+    title: {
+        fontSize: 18,
+        fontWeight: "700",
+        color: theme === "dark" ? "#fff" : "#222",
+    },
+    exportButton: {
+        backgroundColor: '#6A5ACD',
+        paddingHorizontal: 18,
+        paddingVertical: 10,
+        borderRadius: 10,
+        marginHorizontal: 6,
     },
     titleInput: {
         fontSize: 20,

@@ -1,0 +1,30 @@
+# .gitlab-ci.yml
+image: reactnativecommunity/react-native-android
+
+before_script:
+  - npm install --frozen-lockfile
+
+stages:
+  - build
+
+build_apk:
+  stage: build
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - node_modules/
+    policy: pull
+
+  script:
+    - echo "Building React Native Android release APK..."
+    - npm run build:android
+
+  artifacts:
+    paths:
+      - android/app/build/outputs/apk/release/app-release.apk
+    expire_in: 1 week
+
+  only:
+    - main

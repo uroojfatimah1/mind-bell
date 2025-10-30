@@ -9,14 +9,14 @@ import {
     Platform,
     TextInput,
     Modal,
+    Alert,
     RefreshControl,
 } from "react-native";
-import Icon from "react-native-vector-icons/Ionicons";
 import realm from "../db/realm";
 import NoteCard from "./NoteCard";
 import { useSharedValue } from "react-native-reanimated";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import {useTheme} from "../navigations/AppNavigator.tsx";
+import {useAuth} from "../context/AuthContext.tsx";
 
 export default function NotesList({ navigation }) {
     const [notes, setNotes] = useState([]);
@@ -31,6 +31,7 @@ export default function NotesList({ navigation }) {
     const debounceRef = useRef<number | null>(null);
     const layoutMode = useSharedValue(grid ? 1 : 0);
     const [refreshing, setRefreshing] = useState(false);
+    const { biometricsEnabled, enableBiometrics, disableBiometrics } = useAuth();
     const { theme, toggleTheme } = useTheme();
     const styles = getStyles(theme);
 
@@ -71,6 +72,17 @@ export default function NotesList({ navigation }) {
         await new Promise(resolve => setTimeout(resolve, 1000));
         setRefreshing(false);
     }, []);
+
+    const onToggleBiometrics = async () => {
+        if (!biometricsEnabled) {
+            const ok = await enableBiometrics();
+            if (ok) Alert.alert("✅ Biometrics enabled");
+            else Alert.alert("❌ Unable to enable biometrics");
+        } else {
+            await disableBiometrics();
+            Alert.alert("Biometrics disabled");
+        }
+    };
 
     const applyFilters = useCallback((data, searchText, activeFilter) => {
         let results = data;
@@ -113,7 +125,7 @@ export default function NotesList({ navigation }) {
         })();
     }, []);
 
-    // ✅ Conditional rendering only after all hooks
+    // Conditional rendering only after all hooks
     if (loading) {
         return (
             <View style={styles.stateContainer}>
@@ -153,6 +165,11 @@ export default function NotesList({ navigation }) {
                 <Text style={styles.brand}>MindBell</Text>
 
                 <View style={styles.actions}>
+                    {/* 🔒 Lock */}
+                    <TouchableOpacity
+                        onPress={onToggleBiometrics}>
+                        <Text style={styles.emojiIcon}>{biometricsEnabled ? "🔓" : "🔐"}</Text>
+                    </TouchableOpacity>
                     {/* 🔍 Search */}
                     <TouchableOpacity onPress={() => setSearchVisible(!searchVisible)}>
                         <Text style={styles.emojiIcon}>🔍</Text>
@@ -218,7 +235,6 @@ export default function NotesList({ navigation }) {
                 </TouchableOpacity>
             </Modal>
 
-            {/* Notes List or Empty State */}
             {filteredNotes.length === 0 ? (
                 <View style={styles.emptyContainer}>
                     <Text style={styles.emptyText}>No notes found.</Text>
@@ -232,15 +248,13 @@ export default function NotesList({ navigation }) {
                     key={grid ? "g" : "l"}
                     numColumns={grid ? 2 : 1}
                     keyExtractor={(item) => item.id.toString()}
-                    columnWrapperStyle={grid ? { gap: 10 } : null}
-                    contentContainerStyle={{ paddingVertical: 20 }}
+                    columnWrapperStyle={grid ? { justifyContent: "space-between" } : null}
+                    contentContainerStyle={{ paddingVertical: 20, paddingHorizontal: grid ? 0 : 10 }}
                     renderItem={({ item }) => (
                         <NoteCard
                             note={item}
                             grid={grid}
-                            onPress={() =>
-                                navigation.navigate("NoteDetail", { noteId: item.id })
-                            }
+                            onPress={() => navigation.navigate("NoteDetail", { noteId: item.id })}
                         />
                     )}
                 />
@@ -313,7 +327,7 @@ function getStyles(theme) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: 15,
-            paddingTop: 40,
+            paddingTop: 37,
             backgroundColor: theme === "dark" ? "#121212" : "#fff",
             elevation: 3,
             shadowColor: "#000",
@@ -366,8 +380,8 @@ function getStyles(theme) {
         emptyText: {fontSize: 16, color: theme === "dark" ? "#fff" : "#777"},
         fab: {
             position: "absolute",
-            bottom: 20,
-            right: 20,
+            bottom: 42,
+            right: 27,
             backgroundColor: "#007AFF",
             borderRadius: 30,
             width: 60,

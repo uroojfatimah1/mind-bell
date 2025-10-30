@@ -1,144 +1,167 @@
-import React, { useState } from "react";
-import { Text, TouchableOpacity, Image, StyleSheet, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, {
-    useSharedValue,
-    withSpring,
-} from "react-native-reanimated";
+import React from "react";
+import { Text, View, TouchableOpacity, Image, StyleSheet } from "react-native";
+import { SwipeRow } from "react-native-swipe-list-view";
 import realm from "../db/realm";
-import {scheduleOnRN} from "react-native-worklets";
-import {useTheme} from "../navigations/AppNavigator.tsx";
+import { useTheme } from "../navigations/AppNavigator.tsx";
 
 export default function NoteCard({ note, grid, onPress }) {
-    const translateX = useSharedValue(0);
-    const [swiped, setSwiped] = useState(false);
     const { theme } = useTheme();
     const styles = getStyles(theme);
 
     const handleDelete = (id) => {
-        realm.write(() => {
-            const noteToDelete = realm.objectForPrimaryKey("Note", id);
-            if (noteToDelete) realm.delete(noteToDelete);
-        });
+        try {
+            realm.write(() => {
+                const noteToDelete = realm.objectForPrimaryKey("Note", id);
+                if (noteToDelete) realm.delete(noteToDelete);
+            });
+        } catch (err) {
+            console.error("Error deleting note:", err);
+        }
     };
 
-    const handlePin = (id) => {
-        realm.write(() => {
-            const noteToPin = realm.objectForPrimaryKey("Note", id);
-            if (noteToPin) noteToPin.pinned = !noteToPin.pinned;
-        });
+    const handlePinToggle = (id) => {
+        try {
+            realm.write(() => {
+                const target = realm.objectForPrimaryKey("Note", id);
+                if (target) target.pinned = !target.pinned;
+            });
+        } catch (err) {
+            console.error("Error toggling pin:", err);
+        }
     };
 
-    const panGesture = Gesture.Pan()
-        .onUpdate((event) => {
-            translateX.value = event.translationX;
-        })
-        .onEnd(() => {
-            if (translateX.value > 100) {
-                scheduleOnRN(() => handlePin(note.id));
-            } else if (translateX.value < -100) {
-                scheduleOnRN(() => handleDelete(note.id));
-            }
-            translateX.value = withSpring(0);
-        });
-
-    return (
-        <GestureDetector gesture={panGesture}>
-            <Animated.View style={[styles.swipeContainer]}>
-                <TouchableOpacity
-                    onPress={onPress}
-                    activeOpacity={0.85}
-                    style={[
-                        styles.card,
-                        grid && styles.cardGrid,
-                        note.pinned && styles.pinnedCard,
-                    ]}
-                >
-                    {note.imageUri && (
-                        <Image
-                            resizeMode="cover"
-                            style={styles.image}
-                            source={{ uri: note.imageUri }}
-                        />
-                    )}
-
-                    <View style={styles.textContainer}>
-                        <Text style={styles.title} numberOfLines={1}>
-                            {note.title || "Untitled"}
-                        </Text>
-                        <Text style={styles.content} numberOfLines={grid ? 3 : 2}>
-                            {note.content || "No content available"}
-                        </Text>
-                    </View>
-                </TouchableOpacity>
-            </Animated.View>
-        </GestureDetector>
+    const renderCardContent = () => (
+        <TouchableOpacity
+            onPress={onPress}
+            activeOpacity={0.85}
+            style={[
+                styles.card,
+                grid && styles.cardGrid,
+                note.pinned && styles.pinnedCard,
+            ]}
+        >
+            {note.imageUri && (
+                <Image
+                    resizeMode="cover"
+                    style={styles.image}
+                    source={{ uri: note.imageUri }}
+                />
+            )}
+            <View style={styles.textContainer}>
+                <Text style={styles.title} numberOfLines={1}>
+                    {note.title || "Untitled"}
+                </Text>
+                <Text style={styles.content} numberOfLines={grid ? 3 : 4}>
+                    {note.content || "No content available"}
+                </Text>
+            </View>
+            {note.pinned && (
+                <View style={styles.pinBadge}>
+                    <Text style={styles.pinText}>📌</Text>
+                </View>
+            )}
+        </TouchableOpacity>
     );
+
+    // Only wrap with SwipeRow if in grid mode
+    if (!grid) {
+        return (
+            <SwipeRow
+                rightOpenValue={-75}
+                leftOpenValue={75}
+                disableRightSwipe={false}
+                disableLeftSwipe={false}
+                stopRightSwipe={-75}
+                stopLeftSwipe={75}
+                friction={8}
+                tension={50}
+            >
+                {/* Hidden row (actions) */}
+                <View style={styles.hiddenRow}>
+                    <TouchableOpacity
+                        style={[styles.hiddenButton, styles.deleteButton]}
+                        onPress={() => handleDelete(note.id)}
+                    >
+                        <Text style={styles.hiddenText}>Delete</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.hiddenButton, styles.pinButton]}
+                        onPress={() => handlePinToggle(note.id)}
+                    >
+                        <Text style={styles.hiddenText}>
+                            {note.pinned ? "Unpin" : "Pin"}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* Visible row */}
+                {renderCardContent()}
+            </SwipeRow>
+        );
+    }
+
+    // Card display mode (no swipe)
+    return renderCardContent();
 }
 
-function getStyles(theme) {
+const getStyles = (theme) => {
+    const isDark = theme === "dark";
     return StyleSheet.create({
-        swipeContainer: {
-            marginVertical: 8,
-        },
         card: {
-            flex: 1,
-            margin: 6,
-            padding: 12,
-            borderRadius: 12,
-            backgroundColor: theme === "dark" ? "#121212" : "#fff",
+            backgroundColor: isDark ? "#1e1e1e" : "#fff",
+            borderRadius: 14,
+            padding: 14,
+            marginVertical: 6,
+            marginHorizontal: 8,
             borderWidth: 1,
-            borderColor: theme === "dark" ? "#eee" : "#ccc",
+            borderColor: isDark ? "#333" : "#e3e3e3",
             shadowColor: "#000",
-            shadowOffset: {width: 0, height: 2},
-            shadowOpacity: 0.1,
-            shadowRadius: 4,
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: 0.15,
+            shadowRadius: 5,
             elevation: 3,
+            overflow: "hidden",
         },
         cardGrid: {
-            flex: 0.5,
+            width: "48%",
+            marginVertical: 6,
         },
         pinnedCard: {
-            backgroundColor: theme === "dark" ? "#3b352e" : "#fff8e6",
-            borderColor: theme === "dark" ? "#c77f2c" : "#ffd27f",
+            borderColor: "#f6c46a",
         },
         image: {
             width: "100%",
-            height: 150,
+            height: 140,
             borderRadius: 10,
             marginBottom: 10,
-            backgroundColor: "#f2f2f2",
         },
-        textContainer: {
-            flex: 1,
+        textContainer: { flex: 1 },
+        title: { fontSize: 16, fontWeight: "700", color: isDark ? "#fff" : "#222" },
+        content: { fontSize: 14, color: isDark ? "#ccc" : "#555", lineHeight: 20 },
+        pinBadge: { position: "absolute", top: 8, right: 8 },
+        pinText: { fontSize: 16 },
+
+        // Hidden swipe actions
+        hiddenRow: {
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            height: "100%",
+            borderRadius: 14,
+            overflow: "hidden",
         },
-        title: {
-            fontSize: 16,
-            fontWeight: "600",
-            color: theme === "dark" ? "#fff" : "#333",
-            marginBottom: 4,
+        hiddenButton: {
+            justifyContent: "center",
+            alignItems: "center",
+            width: 75,
+            height: "100%",
         },
-        content: {
+        deleteButton: { backgroundColor: "transparent" },
+        pinButton: { backgroundColor: "transparent" },
+        hiddenText: {
             fontSize: 14,
-            color: theme === "dark" ? "#ebe8e8" : "#666",
-            lineHeight: 20,
-        },
-        leftAction: {
-            backgroundColor: "#FFD700",
-            justifyContent: "center",
-            padding: 20,
-            borderRadius: 12,
-        },
-        rightAction: {
-            backgroundColor: "#FF3B30",
-            justifyContent: "center",
-            padding: 20,
-            borderRadius: 12,
-        },
-        actionText: {
-            color: "#fff",
-            fontWeight: "700",
-            fontSize: 16,
+            fontWeight: "600",
+            color: theme === "dark" ? "#fff" : "#000",
         },
     });
-}
+};
