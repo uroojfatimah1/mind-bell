@@ -42,7 +42,6 @@ android {
         }
     }
 
-    // ✅ Keep buildTypes inside android { }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug

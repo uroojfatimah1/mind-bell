@@ -1,8 +1,8 @@
-# .gitlab-ci.yml
 image: reactnativecommunity/react-native-android
 
 before_script:
   - npm install --frozen-lockfile
+  - echo "$KEYSTORE_BASE64" | base64 --decode > android/app/my-release-key.keystore
 
 stages:
   - build
