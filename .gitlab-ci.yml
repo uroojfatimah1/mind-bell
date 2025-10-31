@@ -29,6 +29,3 @@ build_apk:
     paths:
       - android/app/build/outputs/apk/release/app-release.apk
     expire_in: 1 week
-# testing if it runs
-  only:
-    - main
